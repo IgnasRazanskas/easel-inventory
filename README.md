@@ -41,3 +41,7 @@ npm run test:server   # two players and a server, in Rust
 `npm run test:server` needs [Rust](https://rustup.rs) and the package Multiplayer in `../easel-multiplayer`, or in the folder that
 `EASEL_NET` names. The crate only compiles next to those of Multiplayer, so the command puts both into a temporary folder,
 as Easel does it in a game. The first time takes a few minutes.
+
+## License
+
+[MIT](LICENSE)

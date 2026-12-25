@@ -3,6 +3,7 @@ name = "inventory-server"
 description = "What the package Inventory of Easel does on the server of a game."
 version = "1.0.0"
 edition = "2021"
+license = "MIT"
 publish = false
 
 # These are next to it in server/crates/ of a game, where Easel puts it.
