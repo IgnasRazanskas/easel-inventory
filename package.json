@@ -1,0 +1,40 @@
+{
+  "name": "inventory",
+  "displayName": "Inventory",
+  "description": "Bags, chests and items, also for several players.\nObjects get slots with the component Container, and things that lie around get the component Item. Players pick items up, drop them and move them between containers. With the package Multiplayer the server decides all of that, so nobody can take what another player has, and two players never get the same item.",
+  "version": "1.0.0",
+  "keywords": [
+    "inventory",
+    "items",
+    "chest",
+    "loot",
+    "multiplayer"
+  ],
+  "types": "index.d.ts",
+  "easel": {
+    "api": 2,
+    "dependencies": {
+      "easel-net": {
+        "url": "https://github.com/IgnasRazanskas/easel-multiplayer",
+        "version": "1.0.0"
+      }
+    },
+    "uses": [
+      "programs",
+      "ai"
+    ]
+  },
+  "scripts": {
+    "test": "vitest run",
+    "test:server": "node test/server.mjs",
+    "typecheck": "tsc",
+    "format": "prettier --write ."
+  },
+  "devDependencies": {
+    "jsdom": "^31.3.0",
+    "playcanvas": "^2.24.4",
+    "prettier": "^3.10.3",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2"
+  }
+}
