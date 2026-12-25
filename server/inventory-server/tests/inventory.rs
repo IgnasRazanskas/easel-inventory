@@ -41,6 +41,9 @@ impl Game for TestGame {
             "die" => {
                 drop_all(world, bag);
                 world.despawn(bag);
+                // The code of the new one has not run yet.
+                let next = world.spawn_player(from).unwrap();
+                assert_eq!(add(world, next, Item::new("torch")), Ok(0));
             }
             _ => {}
         }
@@ -423,4 +426,5 @@ fn keeps_what_players_carry_when_they_leave_or_die() {
         .call(0, "die", Value::Null, RpcTarget::Server);
     table.wait();
     assert!(!table.server.world().exists(b));
+    assert_eq!(table.bob.sees(table.bob.bag()), ["torch", "-", "-"]);
 }

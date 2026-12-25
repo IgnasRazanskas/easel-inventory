@@ -99,7 +99,23 @@ type Slots = Vec<Option<Item>>;
 /// What each slot of a container has. Empty if the object is no container.
 pub fn slots(world: &World, container: ObjectId) -> Slots {
     let value = world.var(container, "inventory/slots").as_array();
-    value.map_or_else(Vec::new, |slots| slots.iter().map(Item::read).collect())
+    match value {
+        Some(slots) => slots.iter().map(Item::read).collect(),
+        None => first_slots(world, container),
+    }
+}
+
+/// What a container has at first. Its variable is only there after [`Container::spawned`], which runs when
+/// the code that spawned it is done. That code may want to put something in before.
+fn first_slots(world: &World, container: ObjectId) -> Slots {
+    let Some(data) = world.component(container, CONTAINER) else {
+        return Vec::new();
+    };
+    let count = data["slots"].as_f64().unwrap_or(1.0).clamp(1.0, 200.0) as usize;
+    let items = data["items"].as_array().into_iter().flatten();
+    let mut slots: Slots = items.map(Item::read).collect();
+    slots.resize(count, None);
+    slots
 }
 
 /// Puts an item into the first free slot, and gives the number of that.
@@ -240,11 +256,7 @@ struct Container;
 
 impl Component for Container {
     fn spawned(&mut self, world: &mut Scope, id: ObjectId) {
-        let data = &world.component(id, CONTAINER).unwrap_or(&Value::Null);
-        let count = data["slots"].as_f64().unwrap_or(1.0).clamp(1.0, 200.0) as usize;
-        let items = data["items"].as_array().into_iter().flatten();
-        let mut slots: Slots = items.map(Item::read).collect();
-        slots.resize(count, None);
+        let slots = slots(world, id);
         save(world, id, &slots);
     }
 
