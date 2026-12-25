@@ -1,0 +1,21 @@
+{
+  "type": "inventory:item",
+  "title": "Item",
+  "description": "Something that players can pick up.",
+  "property": "item",
+  "fields": [
+    {
+      "name": "name",
+      "type": "string",
+      "required": true,
+      "placeholder": "apple",
+      "description": "What it is in a container"
+    },
+    {
+      "name": "prefab",
+      "type": "asset",
+      "assetType": "json",
+      "description": "What appears when it is dropped. Without it, the prefab that it was spawned from, or a small box"
+    }
+  ]
+}

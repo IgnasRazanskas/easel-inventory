@@ -1,0 +1,39 @@
+{
+  "type": "inventory:container",
+  "title": "Container",
+  "description": "Holds items in slots: the bag of a player, a chest or a shelf.",
+  "property": "container",
+  "fields": [
+    {
+      "name": "slots",
+      "type": "number",
+      "default": 12,
+      "min": 1,
+      "max": 200,
+      "step": 1,
+      "description": "How many items fit in"
+    },
+    {
+      "name": "items",
+      "type": "json",
+      "array": true,
+      "description": "What is in it at first, from the first slot on",
+      "schema": [
+        { "name": "name", "type": "string", "required": true, "placeholder": "apple" },
+        {
+          "name": "prefab",
+          "type": "asset",
+          "assetType": "json",
+          "description": "What appears when it is dropped. Without it, a small box"
+        }
+      ]
+    },
+    {
+      "name": "reach",
+      "type": "number",
+      "default": 3,
+      "min": 0,
+      "description": "How far away its player can pick up items and use containers of nobody, in metres"
+    }
+  ]
+}

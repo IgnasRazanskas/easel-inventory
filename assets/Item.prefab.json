@@ -1,0 +1,25 @@
+{
+  "format": "easel-prefab",
+  "version": 1,
+  "scripts": {},
+  "objects": [
+    {
+      "id": "5f0c1b52-6a1d-4e0b-9d53-1c7a4be2d001",
+      "name": "Item",
+      "parent": null,
+      "components": [
+        {
+          "type": "transform",
+          "position": [0, 0, 0],
+          "rotation": [0, 0, 0],
+          "scale": [0.3, 0.3, 0.3]
+        },
+        { "type": "mesh-renderer", "mesh": "builtin:cube" },
+        { "type": "collider" },
+        { "type": "rigidbody" },
+        { "type": "network-object" },
+        { "type": "inventory:item", "name": "item" }
+      ]
+    }
+  ]
+}
