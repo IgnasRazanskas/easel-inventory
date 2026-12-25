@@ -45,3 +45,6 @@ as Easel does it in a game. The first time takes a few minutes.
 ## License
 
 [MIT](LICENSE)
+
+Games do not have to credit Inventory. Its files may be used, changed and shared as part of a game and its
+server without the copyright and license notice.
