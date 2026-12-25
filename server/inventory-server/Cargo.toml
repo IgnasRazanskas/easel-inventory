@@ -1,0 +1,15 @@
+[package]
+name = "inventory-server"
+description = "What the package Inventory of Easel does on the server of a game."
+version = "1.0.0"
+edition = "2021"
+publish = false
+
+# These are next to it in server/crates/ of a game, where Easel puts it.
+[dependencies]
+easel-net-core = { path = "../easel-net-core", version = "1.0" }
+
+[dev-dependencies]
+easel-net = { path = "../easel-net" }
+easel-net-client = { path = "../easel-net-client" }
+easel-net-server = { path = "../easel-net-server" }
