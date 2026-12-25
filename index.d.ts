@@ -1,4 +1,4 @@
-import type { AppBase, Entity, EventHandler } from 'playcanvas';
+import type { Entity, EventHandler } from 'playcanvas';
 
 /** What is in a slot of a container. */
 export interface StoredItem {
@@ -9,20 +9,19 @@ export interface StoredItem {
 }
 
 /** Something that players can pick up, at `entity.item`. */
-export class Item implements StoredItem {
-  /** What it is in a container. */
-  readonly name: string;
-  readonly prefab: string | null;
+export interface Item extends StoredItem {
   readonly entity: Entity;
 }
 
 /**
- * A bag or a chest, at `entity.container`. In a game with a server, its functions only ask that, and
- * the event `change` comes when it said yes. If it says no, `app.inventory` has the event `refused`.
+ * A bag or a chest, at `entity.container`.
+ *
+ * In games, `pickUp`, `drop` and `move` only ask. The event `change` comes when it happened, and the event
+ * `refused` of `app.inventory` if it did not. Rules can call them too, and then they happen at once.
  *
  * Events: `change` (items).
  */
-export class Container extends EventHandler {
+export interface Container extends EventHandler {
   readonly entity: Entity;
   /** What each slot has, or null if it is empty. A new list after every change. */
   readonly items: readonly (StoredItem | null)[];
@@ -30,35 +29,33 @@ export class Container extends EventHandler {
   readonly size: number;
   /** How far away its player can pick up items and use containers of nobody, in metres. */
   readonly reach: number;
-  /** Whether the server has it, so that all players see the same. */
-  readonly isShared: boolean;
-  /** Whether this player may pick up and drop with it. Also true without a server. */
+  /** Whether this player may pick up and drop with it. */
   readonly isMine: boolean;
   /** The slot of the first item with a name, or -1. */
   find(name: string): number;
-  /** Picks up an entity with an Item component, into the first free slot. False if it cannot be. */
-  pickUp(entity: Entity): boolean;
-  /** Puts what is in a slot on the ground in front of the container. False if it cannot be. */
-  drop(slot: number): boolean;
+  /** Picks up an entity with an Item component, into the first free slot. */
+  pickUp(entity: Entity): void;
+  /** Puts what is in a slot on the ground in front of the container. */
+  drop(slot: number): void;
   /** Moves an item to another slot, also of another container. What is in there comes back. */
-  move(from: number, to: number, other?: Container): boolean;
+  move(from: number, to: number, other?: Container): void;
+  /** Only for rules: puts an item into the first free slot. Gives its number, or -1 if none is free. */
+  add(item: { name: string; prefab?: string | null }): number;
+  /** Only for rules: takes an item out of its slot, for example to use it up. Null if it was empty. */
+  take(slot: number): StoredItem | null;
+  /** Only for rules: drops everything around the container, for example before a character is destroyed. */
+  dropAll(): void;
 }
 
 export interface Refused {
   action: 'pickUp' | 'drop' | 'move';
   /**
    * `gone`: someone else was faster. `notYours`: it belongs to another player. `full`: no slot is free.
-   * `broken`: the prefab of the item cannot be loaded.
+   * `broken`: the prefab of the item cannot be spawned.
    */
   reason: 'gone' | 'notYours' | 'tooFar' | 'full' | 'broken';
   /** The entity whose container was asked. Null if it is gone. */
   container: Entity | null;
-}
-
-/** At `app.inventory`. Events: `refused` ({@link Refused}). */
-export class Inventory extends EventHandler {
-  /** Only this package makes one. */
-  constructor(app: AppBase, game: object);
 }
 
 declare module 'playcanvas' {
@@ -67,6 +64,7 @@ declare module 'playcanvas' {
     item?: Item;
   }
   interface AppBase {
-    inventory: Inventory;
+    /** Events: `refused` ({@link Refused}), when something did not happen that this player asked for. */
+    inventory: EventHandler;
   }
 }

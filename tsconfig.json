@@ -4,12 +4,20 @@
     "module": "ESNext",
     "moduleResolution": "bundler",
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": [],
     "strict": true,
     "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
     "verbatimModuleSyntax": true,
+    "resolveJsonModule": true,
+    "allowJs": false,
     "skipLibCheck": true,
     "noEmit": true,
-    "types": []
+    "paths": {
+      "easel-net": ["../easel-multiplayer/index.d.ts"],
+      "easel-net/test/*": ["../easel-multiplayer/test/*"],
+      "playcanvas": ["./node_modules/playcanvas"]
+    }
   },
-  "include": ["test", "index.d.ts", "game/index.d.ts"]
+  "include": ["game", "test", "index.d.ts", "vitest.config.ts"]
 }

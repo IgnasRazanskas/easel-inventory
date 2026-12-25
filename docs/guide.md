@@ -1,23 +1,25 @@
 # Inventory
 
-Bags, chests and things that lie around, for one player or several. With a server of the package
-[Multiplayer](https://github.com/IgnasRazanskas/easel-multiplayer), that decides who gets what. The scripts of the
-game are the same with and without one.
+Bags, chests and things that lie around, for one player or several. Its rules decide who gets what. They run in the game of
+someone who plays alone, and on the server of the package
+[Multiplayer](https://github.com/IgnasRazanskas/easel-multiplayer) when several play. The scripts of the game are the same in both.
 
 ## Setup
 
-1. Add Inventory in **File ▸ Package Manager…**. Easel adds Multiplayer (`easel-net`) with it. Choose **Allow** when
-   Easel asks whether Inventory may run code on this computer: that is its part of the game's server. Without that,
-   the server cannot decide anything about items.
-2. For several players, choose **File ▸ Add Multiplayer Server…** if the project has no server yet. The next **Start
-   Server** has the code of Inventory. It says `With the code of Inventory 1.0.0` in the **Server Console**.
+Add Inventory in **File ▸ Package Manager…**. Easel adds Multiplayer (`easel-net`) with it. That is all: a game for one player
+needs no server, and one for several has the rules of Inventory on its server by itself. Nobody has to write or install Rust.
 
-A game for one player needs no server and no Rust.
+Then give the player a bag:
+
+- **For one player**, with the character placed in the scene: add a **Container** and a **Network Object** with the authority **Owner** to the
+  character. With **Server** the character belongs to nobody, and nobody may use its bag.
+- **For several players**: add both to the root of the player prefab. Whoever spawns it says whose it is, for example the `playerJoined` of
+  [a rule](#in-rules). That works alone too.
 
 ## Containers and items
 
-Both are in **Add Component ▸ Inventory**. In a game with a server, their objects also need a **Network Object**
-(`network-object`), or only this game knows them. Only the root of a prefab can have them there.
+Both are in **Add Component ▸ Inventory**. Their objects also need a **Network Object** (`network-object`), also in a game for one player:
+without it, they do nothing and the console says so. In a prefab, both have to be on the root.
 
 **Container** (`inventory:container`) holds items in slots, one in each. Give one to the player prefab, as their bag,
 and one to each chest:
@@ -52,8 +54,7 @@ Make a prefab for each kind of item, such as `public/prefabs/Apple.prefab.json`,
 that prefab itself. Then place it in the scene as often as you like. An item in the scene without `prefab` becomes a box
 when it is dropped, because a scene does not say from which file its objects come.
 
-The chest of a scene belongs to nobody, and so does one that the server spawns without an owner. The prefab in
-`playerPrefab` of `server.json` belongs to its player.
+The chest of a scene belongs to nobody, and so does one that a rule spawns without an `owner`.
 
 ## In scripts
 
@@ -130,28 +131,27 @@ export class Backpack extends Script {
 | `items`                 | What each slot has: `{ name, prefab }`, or `null` if it is empty. Only read it. A new list after every change         |
 | `size`                  | How many slots there are                                                                                              |
 | `find(name)`            | The slot of the first item with that name, or -1                                                                      |
-| `isMine`                | Whether this player may pick up and drop with it. Also true without a server                                          |
-| `isShared`              | Whether the server has it, so that all players see the same                                                           |
+| `isMine`                | Whether this player may pick up and drop with it                                                                      |
 | `reach`                 | The field                                                                                                             |
 | `pickUp(entity)`        | Puts an entity with an Item into the first free slot, and takes it away from the scene                                |
 | `drop(slot)`            | Spawns the item 1 m in front of the container, half a metre above its origin                                          |
 | `move(from, to, other)` | Moves an item to the slot `to` of the container `other`, or of the same one without `other`. What is there comes back |
 | `on('change', …)`       | After every change, also by other players, with `items`                                                               |
 
-The three functions give `false` if it was clear at once that nothing will happen. With a server, `true` only means that it
-was asked: the change shows up in `items` a moment later, for all players at once.
+The last three functions only ask, and give nothing back. The change shows up in `items` a moment later, for all players at once. Do not
+change `items` yourself.
 
 If something did not happen, `app.inventory` has the event `refused` with
 `{ action, reason, container }`, only for the player who asked. `action` is `'pickUp'`, `'drop'` or `'move'`, and
 `container` the entity that was asked:
 
-| `reason`     | Why                                                                                         |
-| ------------ | ------------------------------------------------------------------------------------------- |
-| `'gone'`     | Someone else was faster, or the slot was empty or does not exist                            |
-| `'tooFar'`   | It is out of the `reach` of the player's container                                          |
-| `'full'`     | No slot is free                                                                             |
-| `'notYours'` | The container or item belongs to another player                                             |
-| `'broken'`   | The prefab of the item cannot be loaded. The item stays, and the console or server says why |
+| `reason`     | Why                                                                                                                                                          |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `'gone'`     | Someone else was faster, or the slot was empty or does not exist                                                                                             |
+| `'tooFar'`   | It is out of the `reach` of the player's container                                                                                                           |
+| `'full'`     | No slot is free                                                                                                                                              |
+| `'notYours'` | The container or item belongs to another player                                                                                                              |
+| `'broken'`   | The prefab of the item cannot be spawned. The item stays, and the server says why. In a game that is played alone, the item is gone and the console says why |
 
 | Of `entity.item` | Meaning                                                                       |
 | ---------------- | ----------------------------------------------------------------------------- |
@@ -160,7 +160,7 @@ If something did not happen, `app.inventory` has the event `refused` with
 
 ## What players can do
 
-The server holds every player to these rules, whatever their game sends:
+Every player is held to these rules, whatever their game sends:
 
 - They pick up and drop only with containers that they own.
 - They pick up items within the `reach` of that container. If an item has an owner, only that player can. The first one
@@ -171,78 +171,82 @@ The server holds every player to these rules, whatever their game sends:
   lie about that, and so reach further.
 - When a player leaves, all that they carry is dropped where they were. Containers of the scene keep theirs.
 
-If a character is despawned by the game, for example when it dies, what it carries goes away with it. Call
-[`drop_all`](#in-the-code-of-the-server) before.
+If a rule destroys a character, for example when it dies, what it carries goes away with it. Call [`dropAll()`](#in-rules) before.
 
-Without a server, one player has all containers. The reach counts in the same way, but it is enough if one of the two
-containers reaches the other.
+## In rules
 
-## In the code of the server
+The game's own [rules](https://github.com/IgnasRazanskas/easel-multiplayer/blob/main/docs/scripts.md) (page `easel-net/scripts` for the AI) can do more than
+players: they are not held to the reach or to who owns what. This one gives everyone a character with a torch, lets them open a gate that uses up a
+key, and drops what someone carries when they die:
 
-The game's own server code, and that of other packages, can do more than players: it is not held to the reach or to who
-owns what. Add the crate to `server/Cargo.toml` of the game:
+```ts
+// src/scripts/quest.ts, on an object of the scene with a Network Object
+import { NetworkScript, type NetworkPlayer } from 'easel-net';
+import type { Container } from 'inventory';
+import type { Entity } from 'playcanvas';
 
-```toml
-[dependencies]
-inventory-server = { path = "crates/inventory-server" }
+export class Quest extends NetworkScript {
+  static scriptName = 'quest';
+
+  /** @attribute */
+  playerPrefab: Entity | null = null;
+
+  /** @synced */
+  isGateOpen = false;
+
+  playerJoined(player: NetworkPlayer) {
+    this.app.network.spawn(this.playerPrefab!, {
+      at: this.app.network.nextSpawnPoint(),
+      owner: player,
+      scripts: {
+        'inventory:container': { items: [{ name: 'torch', prefab: 'prefabs/Torch.prefab.json' }] },
+      },
+    });
+  }
+
+  /** The bag of the player who called. */
+  private bag() {
+    const all = this.app.network.findScripts('inventory:container') as unknown as Container[];
+    return all.find(({ entity }) => entity.network!.owner === this.caller!.id);
+  }
+
+  /** @server */
+  openGate() {
+    const bag = this.bag();
+    const slot = bag?.find('key') ?? -1;
+    if (slot < 0) return;
+    bag!.take(slot);
+    this.isGateOpen = true;
+  }
+
+  /** @server */
+  giveUp() {
+    const bag = this.bag();
+    bag?.dropAll();
+    bag?.entity.destroy();
+  }
+}
 ```
 
-Then a game can give everyone something, and drop what someone carries when they die:
+| Of `entity.container`, in rules                         | What it does                                                                                                           |
+| ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `items`, `size`, `find(name)`, `reach`                  | As in games                                                                                                            |
+| `add({ name, prefab })`                                 | Puts an item into the first free slot. Gives its number, or -1 if none is free. `prefab` is a path and can be left out |
+| `take(slot)`                                            | Takes an item out and gives it, or `null` if there was none. For example to use up a key                               |
+| `dropAll()`                                             | Drops everything around the container                                                                                  |
+| `pickUp(entity)`, `drop(slot)`, `move(from, to, other)` | As in games, but at once and without the checks above                                                                  |
 
-```rust
-// server/src/main.rs
-use easel_net_server::{App, Game, PlayerId, Value, World};
-use inventory_server::Item;
-use std::process::ExitCode;
+- `entity.item` has `name` and `prefab` in rules too.
+- An object that a rule spawned right now has no `container` yet. Give it its first items with `scripts`, as above. The other fields go there too, such as `slots`.
+- `add`, `take` and `dropAll` do nothing in games, outside of rules.
 
-struct Quest;
-
-impl Game for Quest {
-    fn joined(&mut self, world: &mut World, player: PlayerId) {
-        let Ok(character) = world.spawn_player(player) else {
-            return;
-        };
-        let torch = Item::new("torch").with_prefab("prefabs/Torch.prefab.json");
-        let _ = inventory_server::add(world, character, torch);
-    }
-
-    fn rpc(&mut self, world: &mut World, from: PlayerId, name: &str, _args: &Value) {
-        if name == "die" {
-            for character in world.objects_of(from) {
-                inventory_server::drop_all(world, character);
-                world.despawn(character);
-            }
-            let _ = world.spawn_player(from);
-        }
-    }
-}
-
-fn main() -> ExitCode {
-    App::new(|| Quest).run()
-}
-```
-
-| Function                                     | What it does                                                                      |
-| -------------------------------------------- | --------------------------------------------------------------------------------- |
-| `slots(world, container)`                    | What each slot has: a list of `Option<Item>`. Empty if the object is no container |
-| `add(world, container, item)`                | Puts an item into the first free slot. Gives its number, or the `Refusal`         |
-| `take(world, container, slot)`               | Takes an item out, as an `Option<Item>`. For example to use up a key              |
-| `move_item(world, (from, slot), (to, slot))` | Moves an item, and what is in the other slot back                                 |
-| `pick_up(world, container, object)`          | Puts an object with an Item into the container, and despawns it                   |
-| `drop_item(world, container, slot)`          | Spawns the item in front of the container. Gives the new object                   |
-| `drop_all(world, container)`                 | Drops everything around the container                                             |
-| `item_of(world, object)`                     | What an object with an Item is, as an `Option<Item>`                              |
-
-`Item` has a `name` and an optional `prefab`. `Refusal` is `Gone`, `NotYours`, `TooFar`, `Full` or `Broken`, and `as_str()`
-gives it as scripts have it.
-
-Do not write to the variable `inventory/slots` yourself. Everyone gets all of it, so all players can know what is in every
-bag and chest, even if the game does not show it.
+Everyone gets all of `items`, so all players can know what is in every bag and chest, even if the game does not show it.
 
 ## What is not possible yet
 
 - Several items in one slot. Each takes its own.
 - Values of a single item, such as how much a tool is worn. An item is only its name and its prefab.
 - Keeping what is in containers after the server ends.
-- Closing a chest, or letting only some players use it. The code of the server can fill a chest when it should open.
+- Closing a chest, or letting only some players use it. A rule can fill a chest when it should open.
+- Containers and items on the children of a prefab.
 - An interface that is ready to use. The [script](#in-scripts) shows how to make one.

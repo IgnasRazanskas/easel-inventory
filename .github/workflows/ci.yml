@@ -16,31 +16,39 @@ jobs:
   package:
     name: Typecheck and tests
     runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
-      - run: npm run typecheck
-      - run: npm test
-
-  server:
-    name: Two players and a server
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: easel-inventory
     steps:
       - uses: actions/checkout@v7
         with:
-          path: inventory
-      # The crates that this one is compiled with.
+          path: easel-inventory
+      # It runs in these two, next to its folder.
       - uses: actions/checkout@v7
         with:
           repository: IgnasRazanskas/easel-multiplayer
           path: easel-multiplayer
-      - run: node test/server.mjs
-        working-directory: inventory
-        env:
-          EASEL_NET: ../easel-multiplayer
+      - uses: actions/checkout@v7
+        with:
+          repository: IgnasRazanskas/easel-editor
+          path: easel-editor
+          sparse-checkout: src/main/projects/template
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            easel-inventory/package-lock.json
+            easel-multiplayer/package-lock.json
+      - uses: actions/cache@v5
+        with:
+          path: easel-multiplayer/ready/target
+          key: server-${{ hashFiles('easel-multiplayer/server/**/*.rs', 'easel-multiplayer/ready/Cargo.lock') }}
+      - run: npm ci
+        working-directory: easel-multiplayer
+      - run: npm ci
+      - run: npm run typecheck
+      - run: cargo build
+        working-directory: easel-multiplayer/ready
+      - run: npm test

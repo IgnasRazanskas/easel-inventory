@@ -1,7 +1,7 @@
 {
   "type": "inventory:item",
   "title": "Item",
-  "description": "Something that players can pick up.",
+  "description": "Something that players can pick up. The object also needs a Network Object.",
   "property": "item",
   "fields": [
     {

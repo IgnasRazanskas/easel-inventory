@@ -1,171 +1,239 @@
-// @vitest-environment jsdom
-import { Application, Entity, EventHandler, NullGraphicsDevice } from 'playcanvas';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { setup } from '../game/index.js';
-import type { StoredItem } from '../index.js';
+// @vitest-environment node
+// The same steps in a game that is played alone and with a server. That needs the ready-made server of
+// Multiplayer, see `test/playground.ts` there. Without it, only the game alone is tested.
+import type { NetworkScript } from 'easel-net';
+import { hasServer, Playground, type Playing } from 'easel-net/test/playground';
+import { resolve } from 'node:path';
+import { Vec3, type AppBase, type Entity } from 'playcanvas';
+import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest';
+import box from '../assets/Item.prefab.json';
+import container from '../components/container.json';
+import item from '../components/item.json';
+import { setup } from '../game/index';
+import type { Container, Refused } from '../index';
+import { scriptTags } from './easel';
+import { Quest } from './quest';
 
-type Data = Record<string, unknown>;
-interface Hooks {
-  add(entity: Entity, data: Data): unknown;
-  remove?(component: unknown): void;
-}
+const APPLE = 'prefabs/Apple.prefab.json';
+const BOX = '__packages/inventory/assets/Item.prefab.json';
+const network = { type: 'network-object' };
+const at = (...position: number[]) => ({
+  ...{ type: 'transform', position, rotation: [0, 0, 0], scale: [1, 1, 1] },
+});
+const itemOf = (name: string, prefab: string | null) => ({ type: 'inventory:item', name, prefab });
+const items = [{ name: 'gem', prefab: null }, { name: 'rope' }, { name: 'more than fits' }];
+/** Behind it, in front of everyone. */
+const WALL = 0.7;
 
-/** What a package has on an object or for the game, in place of a server. */
-class FakeScope extends EventHandler {
-  hasServerCode = true;
-  vars: Data = {};
-  calls: unknown[] = [];
-  get = (name: string): unknown => this.vars[name];
-  call(name: string, args: unknown): boolean {
-    this.calls.push([name, args]);
-    return true;
-  }
-  say(slots: (StoredItem | null)[]): void {
-    this.vars['slots'] = slots;
-    this.fire('var:slots', slots);
-  }
-}
-
-class FakeNetwork extends EventHandler {
-  isSpawned = false;
-  isOwner = false;
-  own = new FakeScope();
-  constructor(readonly id = 0) {
-    super();
-  }
-  scope = (): FakeScope => this.own;
-  find = (id: number): unknown => entities.find((entity) => networkOf(entity)?.id === id) ?? null;
-}
-
-let app: Application;
-let entities: Entity[];
-let hooks: Map<string, Hooks>;
-let refused: string[];
-let tell: (added: object) => void;
-const loadPrefab = vi.fn((path: string) => Promise.resolve({ path }));
-const networkOf = (entity: Entity): FakeNetwork =>
-  (entity as unknown as { network: FakeNetwork }).network;
-
-function add(type: 'container' | 'item', x: number, data: Data, id?: number): Entity {
-  const entity = new Entity(type, app);
-  app.root.addChild(entity);
-  entity.setPosition(x, 0, 0);
-  if (id) Object.assign(entity, { network: new FakeNetwork(id) });
-  const added = hooks.get(`inventory:${type}`)!.add(entity, data);
-  Object.assign(entity, { [type]: added });
-  entities.push(entity);
-  return entity;
-}
-const bag = (x: number, slots: number, ...items: Data[]): Entity =>
-  add('container', x, { slots, items, reach: 3 });
-const names = (entity: Entity): (string | null)[] =>
-  entity.container!.items.map((item) => item?.name ?? null);
-
-/** What the server does when it spawns an object. */
-function share(entity: Entity, isOwner: boolean, slots?: (StoredItem | null)[]): FakeScope {
-  const network = networkOf(entity);
-  Object.assign(network, { isSpawned: true, isOwner });
-  if (slots) network.own.vars['slots'] = slots;
-  networkOf(app as unknown as Entity).fire('spawn', entity);
-  return network.own;
-}
-
-beforeEach(() => {
-  const canvas = document.createElement('canvas');
-  app = new Application(canvas, { graphicsDevice: new NullGraphicsDevice(canvas) });
-  [entities, hooks, refused] = [[], new Map(), []];
-  Object.assign(app, { network: new FakeNetwork() });
-  setup(app, {
-    loadPrefab,
-    addPrefab: (prefab: { path: string }, options: { prepare: (root: Entity) => void }) => {
-      const entity = add('item', 0, { name: 'item', prefab: null });
-      tell({ kind: 'prefab', path: prefab.path, root: entity });
-      options.prepare(entity);
-      return Promise.resolve(entity);
+const ground = new Playground({
+  port: 17943,
+  scene: {
+    scripts: { quest: { attributes: {} } },
+    objects: [
+      { id: 'Quest', components: [at(0, 0, 0), network, { type: 'script:quest' }] },
+      {
+        id: 'Chest',
+        components: [at(2, 0, 0), network, { type: 'inventory:container', slots: 2, items }],
+      },
+      { id: 'Apple', components: [at(1, 0, 0), network, itemOf('apple', APPLE)] },
+      { id: 'Far', components: [at(9, 0, 0), network, itemOf('far', null)] },
+      {
+        id: 'Wall',
+        components: [{ ...at(0, 0, -WALL - 0.5), scale: [1, 4, 1] }, { type: 'collider' }],
+      },
+    ],
+  },
+  prefabs: {
+    [APPLE]: {
+      objects: [{ id: 'New apple', components: [at(0, 0, 0), network, itemOf('apple', null)] }],
     },
-    addToApp: (name: string, value: unknown) => Object.assign(app, { [name]: value }),
-    addComponent: (type: string, added: Hooks) => hooks.set(type, added),
-    onEntities: (listener: typeof tell) => (tell = listener),
-  });
-  app.inventory.on('refused', ({ action, reason }: Data) => refused.push(`${action}: ${reason}`));
-  loadPrefab.mockClear();
+    'prefabs/Player.prefab.json': {
+      objects: [
+        {
+          id: 'Player',
+          components: [
+            at(0, 0, 0),
+            { ...network, authority: 'owner' },
+            { type: 'inventory:container', slots: 3 },
+          ],
+        },
+      ],
+    },
+    [BOX]: box as never,
+  },
+  prepare(app, game) {
+    app.scripts.add(Quest);
+    // The one of the server is real.
+    const hit = { distance: WALL, point: Vec3.ZERO, normal: Vec3.BACK, entity: null };
+    const raycast = (_: unknown, { z }: Vec3) => (z < -0.9 ? hit : null);
+    Object.assign(app, { physics: { raycast } });
+    game.start(setup as never, [container, item]);
+  },
 });
-afterEach(() => app.destroy());
 
-it('works without a server', async () => {
-  const mine = bag(0, 2);
-  const chest = bag(2, 2, { name: 'gem', prefab: { name: 'prefabs/Gem.prefab.json' } });
-  const changes = vi.fn();
-  mine.container!.on('change', changes);
-  const apple = add('item', 1, { name: 'apple', prefab: null });
-  expect(mine.container!.pickUp(apple)).toBe(true);
-  expect(names(mine)).toEqual(['apple', null]);
-  expect(chest.container!.move(0, 0, mine.container)).toBe(true);
-  expect([names(mine), names(chest)]).toEqual([
-    ['gem', null],
-    ['apple', null],
+beforeAll(async () => {
+  const files = ['game/container.ts', 'game/item.ts', 'test/quest.ts'];
+  await ground.bundle(
+    files.map((file) => resolve(import.meta.dirname, '..', file)),
+    [await scriptTags()],
+  );
+});
+afterEach(async () => {
+  await ground.stop();
+  vi.restoreAllMocks();
+});
+afterAll(() => ground.remove());
+vi.setConfig({ testTimeout: 30_000 });
+
+const names = ({ items }: Container): (string | null)[] => items.map((one) => one?.name ?? null);
+const play = (isDone: () => boolean): Promise<void> => ground.play(isDone);
+
+interface Player extends Playing {
+  bag: Container;
+  chest: Container;
+  quest: Quest;
+  refused: string[];
+  /** Entities with an Item, by what that says. */
+  things(name: string): Entity[];
+}
+
+/** A game whose player has a character. */
+async function start(connect: (playing: Playing) => Promise<void> | void): Promise<Player> {
+  const playing = ground.createGame();
+  const { app, game } = playing;
+  const refused: string[] = [];
+  (app as AppBase).inventory.on('refused', ({ action, reason, container }: Refused) =>
+    refused.push(`${action} ${container?.name}: ${reason}`),
+  );
+  await connect(playing);
+  const all = (): Entity[] => app.root.find((one) => 'container' in one) as Entity[];
+  const own = (): Entity | undefined => all().find((one) => one.network!.isOwner);
+  await play(() => own() !== undefined);
+  return {
+    ...{ ...playing, refused },
+    bag: own()!.container!,
+    chest: game.find('Chest').container!,
+    quest: game.find('Quest').script!.get('quest') as unknown as Quest,
+    things: (name) =>
+      app.root.find((one) => (one as Entity).item?.name === name && one.enabled) as Entity[],
+  };
+}
+
+/** What one player does, whatever decides about it. */
+async function followTheStory(player: Player): Promise<void> {
+  const { bag, chest, game, quest, refused, things } = player;
+  const changes: unknown[] = [];
+  bag.on('change', (items: Container['items']) => changes.push(items.length));
+  expect([names(bag), names(chest)]).toEqual([
+    ['torch', null, null],
+    ['gem', 'rope'],
   ]);
-  expect(changes.mock.calls.map(([items]) => items[0].name)).toEqual(['apple', 'gem']);
+  expect([bag.isMine, chest.isMine, bag.size, bag.reach]).toEqual([true, false, 3, 3]);
 
-  expect(mine.container!.pickUp(add('item', 9, { name: 'far', prefab: null }))).toBe(false);
-  mine.container!.pickUp(add('item', 1, { name: 'stone', prefab: null }));
-  mine.container!.pickUp(add('item', 1, { name: 'stick', prefab: null }));
-  mine.container!.move(0, 0, bag(9, 1).container);
-  mine.container!.move(0, 7);
-  expect(refused).toEqual(['pickUp: tooFar', 'pickUp: full', 'move: tooFar', 'move: gone']);
+  bag.pickUp(game.find('Apple'));
+  expect(names(bag)).toEqual(['torch', null, null]); // the answer takes a moment
+  await play(() => bag.find('apple') === 1 && things('apple').length === 0);
+  chest.move(0, 2, bag);
+  await play(() => names(chest)[0] === null && bag.find('gem') === 2);
+  bag.move(0, 1);
+  await play(() => names(bag).join() === 'apple,torch,gem');
+  expect(changes).toEqual([3, 3, 3]);
 
-  // The prefab of the item appears, and is the same item when someone picks it up again.
-  expect(mine.container!.drop(0)).toBe(true);
-  await vi.waitFor(() => expect(entities.at(-1)!.item?.name).toBe('gem'));
-  expect(entities.at(-1)!.item!.prefab).toBe('prefabs/Gem.prefab.json');
-  mine.container!.drop(1);
-  await vi.waitFor(() => expect(entities.at(-1)!.item?.name).toBe('stone'));
-  expect(loadPrefab).toHaveBeenLastCalledWith('__packages/inventory/assets/Item.prefab.json');
+  bag.pickUp(game.find('Far'));
+  chest.drop(1);
+  chest.move(0, 0, bag);
+  bag.move(0, 9);
+  await play(() => refused.length === 4);
+  expect(refused).toEqual([
+    'pickUp Player: tooFar',
+    'drop Chest: notYours',
+    'move Chest: gone',
+    'move Player: gone',
+  ]);
 
-  // Nothing is lost if it cannot be loaded.
-  const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-  loadPrefab.mockRejectedValueOnce(new Error('Not found'));
-  chest.container!.drop(0);
-  expect(names(chest)).toEqual([null, null]);
-  await vi.waitFor(() => expect(names(chest)).toEqual(['apple', null]));
-  expect(refused.at(-1)).toBe('drop: broken');
-  log.mockRestore();
+  // In front of the wall, and not in it. What has no prefab is a box with the name of the item.
+  bag.drop(0);
+  await play(() => things('apple').length === 1);
+  const [apple] = things('apple');
+  const { x, y, z } = apple!.getPosition();
+  expect([x, y, z].map((number) => Number(number.toFixed(2)))).toEqual([0, 0.5, -0.5]);
+  expect([apple!.name, apple!.item!.prefab]).toEqual(['New apple', APPLE]);
+  bag.drop(1);
+  await play(() => things('torch').length === 1 && names(bag).join() === ',,gem');
+  expect(things('torch')[0]!.network!.prefab).toBe(BOX);
+
+  bag.pickUp(things('torch')[0]!);
+  await play(() => bag.find('torch') === 0);
+  quest.reward();
+  await play(() => quest.said.length === 6);
+  expect(quest.said).toEqual([1, -1, null, 'torch', 3, 1]);
+  bag.drop(8);
+  await play(() => refused.at(-1) === 'drop Player: gone');
+
+  // Everything around the character, before that is gone.
+  quest.die();
+  await play(() => things('medal').length === 1 && things('gem').length === 1);
+  await play(() => !bag.entity.parent && quest.said.length === 8);
+  expect(quest.said.slice(6)).toEqual([0, 'prefabs/Player.prefab.json']);
+  const [medal, gem] = ['medal', 'gem'].map((name) => things(name)[0]!.getPosition());
+  expect(medal!.distance(gem!)).toBeGreaterThan(0.5);
+}
+
+it('works in a game that is played alone, without a connection', async () => {
+  const errors = vi.spyOn(console, 'error');
+  const sockets = vi.spyOn(globalThis, 'WebSocket');
+  await followTheStory(await start(() => undefined));
+  expect(sockets).not.toHaveBeenCalled();
+  expect(errors).not.toHaveBeenCalled();
 });
 
-it('only asks a server, and shows what that says', () => {
-  const mine = add('container', 0, { slots: 1, items: [], reach: 3 }, 1);
-  const chest = add('container', 50, { slots: 1, items: [], reach: 3 }, 2);
-  const apple = add('item', 50, { name: 'item', prefab: null }, 3);
-  const changes = vi.fn();
-  mine.container!.on('change', changes);
-  const own = share(mine, true, [null]);
-  const shared = share(chest, false, [{ name: 'gem', prefab: null }]);
-  share(apple, false).vars['name'] = 'apple';
-  expect(changes.mock.lastCall![0]).toEqual([null]);
-  expect([mine.container!.isMine, chest.container!.isMine]).toEqual([true, false]);
-  expect(apple.item!.name).toBe('apple');
+it.runIf(hasServer)('works the same with a server', async () => {
+  const errors = vi.spyOn(console, 'error');
+  await ground.startServer();
+  await followTheStory(await start((playing) => ground.join(playing)));
+  expect(errors).not.toHaveBeenCalled();
+  expect(ground.printed).not.toMatch(/error|did nothing/);
+});
 
-  // How far away things are is up to the server.
-  mine.container!.pickUp(apple);
-  chest.container!.move(0, 0, mine.container);
-  expect(own.calls).toEqual([['pickUp', { item: 3 }]]);
-  expect(shared.calls).toEqual([['move', { from: 0, to: 0, other: 1, name: 'gem' }]]);
-  expect(names(mine)).toEqual([null]);
-  own.say([{ name: 'apple', prefab: null }]);
-  expect(changes.mock.lastCall![0]).toEqual([{ name: 'apple', prefab: null }]);
-  mine.container!.drop(0);
-  expect(own.calls.at(-1)).toEqual(['drop', { slot: 0, name: 'apple' }]);
-  networkOf(app as unknown as Entity).own.fire('rpc:refused', {
-    ...{ action: 'move', reason: 'gone', container: 2 },
-  });
-  expect(refused).toEqual(['move: gone']);
+it.runIf(hasServer)('keeps players from what is not theirs', async () => {
+  await ground.startServer();
+  const ada = await start((playing) => ground.join(playing));
+  const bob = await start((playing) => ground.join(playing));
+  const inBob = bob.app.root.find(
+    (one) => 'container' in one && !(one as Entity).network!.isOwner,
+  ) as Entity[];
+  const bagOfAda = inBob.find((one) => one.name === 'Player')!.container!;
 
-  // What the server does not know, or cannot do.
-  const log = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-  expect(mine.container!.move(0, 0, bag(0, 1).container)).toBe(false);
-  expect(log.mock.lastCall![0]).toContain('has no Network Object');
-  own.hasServerCode = false;
-  expect(mine.container!.drop(0)).toBe(false);
-  expect(log.mock.lastCall![0]).toContain('without the code of Inventory');
-  log.mockRestore();
+  // Both want the same one at the same moment.
+  for (const { bag, game } of [ada, bob]) bag.pickUp(game.find('Apple'));
+  const apples = (): number => [ada, bob].filter(({ bag }) => bag.find('apple') >= 0).length;
+  await play(() => ada.refused.length + bob.refused.length === 1 && apples() === 1);
+  const [slow] = [ada, bob].filter(({ refused }) => refused.length > 0);
+  expect([slow!.refused, slow!.bag.find('apple')]).toEqual([['pickUp Player: gone'], -1]);
+
+  bob.refused.length = 0;
+  bagOfAda.drop(0);
+  bagOfAda.move(0, 1, bob.bag);
+  bob.bag.move(0, 1, bagOfAda);
+  // What only a modified game sends. It saw something else in the slot, or calls what rules call.
+  const call = (name: string, ...args: unknown[]): unknown =>
+    bob.bag.entity.network!.call(`inventory:container.${name}`, args);
+  call('dropNamed', 0, 'gold');
+  call('add', { name: 'gold' });
+  call('moveNamed', 'a', 'b', 'c', 'd');
+  await play(() => bob.refused.length === 4);
+  expect(bob.refused).toEqual([
+    ...['drop Player: notYours', 'move Player: notYours', 'move Player: notYours'],
+    'drop Player: gone',
+  ]);
+  expect(ground.printed).toContain('“Player” has no such rule');
+  expect(ground.printed).toContain('it takes (from: number, to: number, name: string');
+
+  // What someone carries stays in the game, and a chest keeps what is in it.
+  const { length } = names(ada.bag).filter((name) => name);
+  const lying = (): number => bob.app.root.find((one) => 'item' in one).length;
+  const before = lying();
+  ada.network.disconnect();
+  await play(() => lying() === before + length);
+  expect(names(bob.chest)).toEqual(['gem', 'rope']);
 });

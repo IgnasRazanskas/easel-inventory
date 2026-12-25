@@ -1,7 +1,7 @@
 {
   "name": "inventory",
   "displayName": "Inventory",
-  "description": "Bags, chests and items, also for several players.\nObjects get slots with the component Container, and things that lie around get the component Item. Players pick items up, drop them and move them between containers. With the package Multiplayer the server decides all of that, so nobody can take what another player has, and two players never get the same item.",
+  "description": "Bags, chests and items, also for several players.\nObjects get slots with the component Container, and things that lie around get the component Item. Players pick items up, drop them and move them between containers. The same rules run in single player and on the server of a multiplayer game, so nobody can take what another player has, and two players never get the same item.",
   "version": "1.0.0",
   "license": "MIT",
   "keywords": [
@@ -21,18 +21,15 @@
       }
     },
     "uses": [
-      "programs",
       "ai"
     ]
   },
   "scripts": {
     "test": "vitest run",
-    "test:server": "node test/server.mjs",
     "typecheck": "tsc",
     "format": "prettier --write ."
   },
   "devDependencies": {
-    "jsdom": "^31.3.0",
     "playcanvas": "^2.24.4",
     "prettier": "^3.10.3",
     "typescript": "^6.0.3",

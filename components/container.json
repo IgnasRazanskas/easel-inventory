@@ -1,7 +1,7 @@
 {
   "type": "inventory:container",
   "title": "Container",
-  "description": "Holds items in slots: the bag of a player, a chest or a shelf.",
+  "description": "Holds items in slots: the bag of a player, a chest or a shelf. The object also needs a Network Object.",
   "property": "container",
   "fields": [
     {
