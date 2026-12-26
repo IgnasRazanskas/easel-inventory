@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#111a26" />
+
+  <!-- The slots, with the first one selected -->
+  <g fill="#26364b">
+    <rect x="56" y="72" width="124" height="124" rx="18" />
+    <rect x="194" y="72" width="124" height="124" rx="18" />
+    <rect x="332" y="72" width="124" height="124" rx="18" />
+    <rect x="56" y="210" width="124" height="124" rx="18" />
+    <rect x="194" y="210" width="124" height="124" rx="18" />
+    <rect x="332" y="210" width="124" height="124" rx="18" />
+  </g>
+  <rect x="56" y="72" width="124" height="124" rx="18" fill="none" stroke="#5eeab0" stroke-width="10" />
+
+  <!-- A sword -->
+  <g transform="translate(118 134) rotate(45)">
+    <path d="M-9 18v-54l9-14 9 14v54z" fill="#fff" />
+    <rect x="-24" y="16" width="48" height="11" rx="5.5" fill="#ffc94d" />
+    <rect x="-6" y="25" width="12" height="25" rx="6" fill="#ffc94d" />
+  </g>
+
+  <!-- A potion -->
+  <g transform="translate(256 134)">
+    <path d="M-11-30h22v20a32 32 0 1 1-22 0z" fill="#fff" />
+    <path d="M-24 20a24 24 0 0 0 48 0z" fill="#ff7a70" />
+    <rect x="-17" y="-44" width="34" height="14" rx="6" fill="#ffc94d" />
+  </g>
+
+  <!-- A gem -->
+  <g transform="translate(118 272)">
+    <path d="M-22-30h44l20 24-42 42-42-42z" fill="#5b9bff" />
+    <path d="M-22-30h44l20 24h-84z" fill="#a9caff" />
+  </g>
+
+  <!-- A key -->
+  <g transform="translate(394 272) rotate(45)" fill="none" stroke="#ffc94d" stroke-width="12" stroke-linecap="round" stroke-linejoin="round">
+    <circle cy="-26" r="17" />
+    <path d="M0-9v54M0 41h17M0 21h13" />
+  </g>
+
+  <text x="256" y="436" fill="#fff" text-anchor="middle" font-family="Segoe UI, Noto Sans, sans-serif" font-size="68" font-weight="700">Inventory</text>
+</svg>
