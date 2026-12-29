@@ -31,6 +31,7 @@
     "format": "prettier --write ."
   },
   "devDependencies": {
+    "@types/node": "^24.19.5",
     "playcanvas": "^2.24.4",
     "prettier": "^3.10.3",
     "typescript": "^6.0.3",
